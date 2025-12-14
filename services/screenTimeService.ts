@@ -1,5 +1,5 @@
 import { auth, db } from "@/firebase";
-import { collection, doc, getDoc, setDoc, Timestamp } from "firebase/firestore";
+import { collection, collectionGroup, doc, getDoc, getDocs, limit, orderBy, query, setDoc, Timestamp, where } from "firebase/firestore";
 import { checkUsagePermission, getDailyUsageStats, UsageStat } from "../modules/expo-usage-stats";
 
 // Simple service for managing screen time data
@@ -82,12 +82,20 @@ export const saveDailyUsageToFirebase = async (totalUsageMs: number): Promise<vo
     const dateString = getDateString();
     const screenTimeRef = doc(db, "users", user.uid, "screenTime", dateString);
 
+    // Get user info to denormalize
+    const userName = user.displayName || user.email?.split("@")[0] || "User";
+    const userAvatar = user.photoURL || null;
+
     await setDoc(
       screenTimeRef,
       {
         totalDailyUsage: totalUsageMs,
         date: dateString,
-        updatedAt: Timestamp.now()
+        updatedAt: Timestamp.now(),
+        // Denormalize user info for leaderboard queries
+        userId: user.uid,
+        userName: userName,
+        userAvatar: userAvatar
       },
       { merge: true }
     );
@@ -251,9 +259,37 @@ export const getCurrentUser = async (): Promise<User> => {
   }
 };
 
-// Get all users sorted by screen time (for leaderboard) - keeping for compatibility
-export const getLeaderboard = (): User[] => {
-  // This would need to be implemented with Firebase queries if needed
-  // For now, return empty array as this feature may not be needed
-  return [];
+// Get all users sorted by screen time (for leaderboard)
+export const getLeaderboard = async (): Promise<User[]> => {
+  try {
+    const today = getDateString();
+    
+    // Use collectionGroup query to search across all "screenTime" subcollections
+    // This requires an index in Firestore: Collection ID "screenTime", Fields: date Ascending, totalDailyUsage Descending
+    const q = query(
+      collectionGroup(db, "screenTime"),
+      where("date", "==", today),
+      orderBy("totalDailyUsage", "desc"),
+      limit(50)
+    );
+
+    const querySnapshot = await getDocs(q);
+    
+    const leaderboard: User[] = [];
+    
+    querySnapshot.forEach((doc) => {
+      const data = doc.data();
+      leaderboard.push({
+        id: data.userId || doc.ref.parent.parent?.id || "unknown",
+        name: data.userName || "User",
+        screenTime: msToMinutes(data.totalDailyUsage || 0),
+        avatar: data.userAvatar
+      });
+    });
+
+    return leaderboard;
+  } catch (error) {
+    console.error("Failed to get leaderboard:", error);
+    return [];
+  }
 };

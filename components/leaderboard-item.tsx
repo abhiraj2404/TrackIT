@@ -3,14 +3,17 @@ import { StyleSheet, View } from "react-native";
 import { ThemedText } from "./themed-text";
 import { ThemedView } from "./themed-view";
 
+import { Image } from "expo-image";
+
 interface LeaderboardItemProps {
   rank: number;
   name: string;
   screenTime: string;
   isCurrentUser?: boolean;
+  avatar?: string | null;
 }
 
-export function LeaderboardItem({ rank, name, screenTime, isCurrentUser }: LeaderboardItemProps) {
+export function LeaderboardItem({ rank, name, screenTime, isCurrentUser, avatar }: LeaderboardItemProps) {
   const tintColor = useThemeColor({}, "tint");
 
   return (
@@ -20,6 +23,15 @@ export function LeaderboardItem({ rank, name, screenTime, isCurrentUser }: Leade
           #{rank}
         </ThemedText>
       </View>
+      
+      {avatar ? (
+        <Image source={{ uri: avatar }} style={styles.avatar} />
+      ) : (
+        <View style={[styles.avatar, styles.avatarPlaceholder]}>
+          <ThemedText style={styles.avatarText}>{name.charAt(0).toUpperCase()}</ThemedText>
+        </View>
+      )}
+
       <View style={styles.infoContainer}>
         <ThemedText type="defaultSemiBold" style={styles.name}>
           {name}
@@ -73,5 +85,21 @@ const styles = StyleSheet.create({
   },
   time: {
     fontSize: 16
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginLeft: 8
+  },
+  avatarPlaceholder: {
+    backgroundColor: '#e0e0e0',
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  avatarText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333'
   }
 });
