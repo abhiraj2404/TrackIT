@@ -2,22 +2,57 @@ import { ScreenTimeCard } from "@/components/screen-time-card";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useAuth } from "@/contexts/AuthContext";
-import { formatScreenTime, getCurrentUser } from "@/services/screenTimeService";
+import {
+  formatScreenTime,
+  getDailyUsageFromFirebase,
+  getWeeklyUsageFromFirebase,
+  msToMinutes,
+  startPeriodicScreenTimeUpdates,
+  stopPeriodicScreenTimeUpdates
+} from "@/services/screenTimeService";
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 
 export default function HomeScreen() {
   const { user: authUser, logout } = useAuth();
-  const [user, setUser] = useState(getCurrentUser());
+  const [totalDailyUsageMs, setTotalDailyUsageMs] = useState<number>(0);
+  const [dailyAverageMs, setDailyAverageMs] = useState<number>(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // In a real app, you would fetch this data from an API
-    setUser(getCurrentUser());
+    const loadScreenTimeData = async () => {
+      try {
+        setLoading(true);
+
+        // Fetch today's usage
+        const todayUsageMs = await getDailyUsageFromFirebase();
+        setTotalDailyUsageMs(todayUsageMs);
+
+        // Fetch weekly data for average
+        const weeklyData = await getWeeklyUsageFromFirebase();
+        setDailyAverageMs(weeklyData.dailyAverage);
+      } catch (error) {
+        console.error("Failed to load screen time data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadScreenTimeData();
+
+    // Start periodic updates (every 10 minutes)
+    const cleanup = startPeriodicScreenTimeUpdates();
+
+    // Cleanup on unmount
+    return () => {
+      cleanup();
+      stopPeriodicScreenTimeUpdates();
+    };
   }, []);
 
-  const displayName = authUser?.displayName || authUser?.email?.split("@")[0] || user.name;
-  const todayScreenTime = formatScreenTime(user.screenTime);
-  const averageScreenTime = formatScreenTime(Math.round(user.screenTime * 0.9)); // Mock average
+  const displayName = authUser?.displayName || authUser?.email?.split("@")[0] || "User";
+  const todayScreenTime = formatScreenTime(msToMinutes(totalDailyUsageMs));
+  const averageScreenTime = formatScreenTime(msToMinutes(dailyAverageMs));
 
   return (
     <ScrollView style={styles.container}>
@@ -33,9 +68,18 @@ export default function HomeScreen() {
         <ThemedText style={styles.subtitle}>Here's your screen time overview</ThemedText>
       </ThemedView>
 
-      <ScreenTimeCard title="Today's Screen Time" time={todayScreenTime} subtitle="Your total usage today" />
+      {loading ? (
+        <ThemedView style={styles.loadingContainer}>
+          <ActivityIndicator size="large" />
+          <ThemedText style={styles.loadingText}>Loading screen time data...</ThemedText>
+        </ThemedView>
+      ) : (
+        <>
+          <ScreenTimeCard title="Today's Screen Time" time={todayScreenTime} subtitle="Your total usage today" />
 
-      <ScreenTimeCard title="Daily Average" time={averageScreenTime} subtitle="Based on this week" />
+          <ScreenTimeCard title="Daily Average" time={averageScreenTime} subtitle="Based on this week" />
+        </>
+      )}
 
       <ThemedView style={styles.statsContainer}>
         <ThemedText type="subtitle" style={styles.statsTitle}>
@@ -114,5 +158,16 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     opacity: 0.7
+  },
+  loadingContainer: {
+    margin: 20,
+    padding: 40,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  loadingText: {
+    marginTop: 12,
+    opacity: 0.7,
+    fontSize: 14
   }
 });

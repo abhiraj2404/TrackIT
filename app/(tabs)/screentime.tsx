@@ -45,7 +45,6 @@ export default function ScreenTimeTracker() {
       const stats = await getDailyUsageStats(startOfDay, now);
 
       const sortedStats = stats.sort((a: UsageStat, b: UsageStat) => b.totalTimeInForeground - a.totalTimeInForeground);
-      console.log("sortedStats", sortedStats);
       setUsageData(sortedStats);
 
       // --- FIREBASE INTEGRATION POINT ---
