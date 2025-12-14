@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android", "web"],
+  "apple": {
+    "modules": ["ExpoUsageStatsModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.usagestats.ExpoUsageStatsModule"]
+  }
+}
