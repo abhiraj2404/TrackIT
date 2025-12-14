@@ -1,26 +1,67 @@
+import { PermissionRequest } from "@/components/PermissionRequest";
 import { ScreenTimeCard } from "@/components/screen-time-card";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useAuth } from "@/contexts/AuthContext";
-import { formatScreenTime, getCurrentUser } from "@/services/screenTimeService";
+import type { User } from "@/services/screenTimeService";
+import { formatScreenTime, getCurrentUser, getWeeklyAverage, getWeeklyTotal, syncUsageStatsToFirebase } from "@/services/screenTimeService";
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 
 export default function HomeScreen() {
   const { user: authUser, logout } = useAuth();
-  const [user, setUser] = useState(getCurrentUser());
+  const [user, setUser] = useState<User | null>(null);
+  const [weeklyAverage, setWeeklyAverage] = useState(0);
+  const [weeklyTotal, setWeeklyTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // In a real app, you would fetch this data from an API
-    setUser(getCurrentUser());
-  }, []);
+    const loadData = async () => {
+      if (!authUser) return;
+
+      setLoading(true);
+      try {
+        // Sync usage stats from native module to Firebase
+        await syncUsageStatsToFirebase(authUser.uid);
+
+        // Fetch user data
+        const displayName = authUser.displayName || authUser.email?.split("@")[0] || "User";
+        const userData = await getCurrentUser(authUser.uid, displayName);
+        setUser(userData);
+
+        // Fetch weekly data
+        const avg = await getWeeklyAverage(authUser.uid);
+        const total = await getWeeklyTotal(authUser.uid);
+        setWeeklyAverage(avg);
+        setWeeklyTotal(total);
+      } catch (error) {
+        console.error("Error loading screen time:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadData();
+    // Refresh every 30 seconds to update screen time
+    const interval = setInterval(loadData, 30000);
+    return () => clearInterval(interval);
+  }, [authUser]);
+
+  if (loading || !user) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
 
   const displayName = authUser?.displayName || authUser?.email?.split("@")[0] || user.name;
   const todayScreenTime = formatScreenTime(user.screenTime);
-  const averageScreenTime = formatScreenTime(Math.round(user.screenTime * 0.9)); // Mock average
+  const averageScreenTime = formatScreenTime(weeklyAverage);
 
   return (
     <ScrollView style={styles.container}>
+      <PermissionRequest />
       <ThemedView style={styles.header}>
         <ThemedView style={styles.headerTop}>
           <ThemedText type="title" style={styles.welcomeText}>
@@ -35,7 +76,9 @@ export default function HomeScreen() {
 
       <ScreenTimeCard title="Today's Screen Time" time={todayScreenTime} subtitle="Your total usage today" />
 
-      <ScreenTimeCard title="Daily Average" time={averageScreenTime} subtitle="Based on this week" />
+      <ScreenTimeCard title="Weekly Average" time={averageScreenTime} subtitle="Average daily usage this week" />
+
+      <ScreenTimeCard title="Weekly Total" time={formatScreenTime(weeklyTotal)} subtitle="Total usage this week" />
 
       <ThemedView style={styles.statsContainer}>
         <ThemedText type="subtitle" style={styles.statsTitle}>
