@@ -133,16 +133,23 @@ export const getDailyUsageFromFirebase = async (date?: string): Promise<number> 
 };
 
 // Get weekly usage from Firebase and calculate totals
-export const getWeeklyUsageFromFirebase = async (): Promise<{ weeklyTotal: number; dailyAverage: number }> => {
+// Get weekly usage from Firebase and calculate totals
+export const getWeeklyUsageFromFirebase = async (): Promise<{ 
+  weeklyTotal: number; 
+  dailyAverage: number;
+  dailyBreakdown: { date: string; day: string; minutes: number }[];
+}> => {
   try {
     const user = auth.currentUser;
     if (!user) {
       console.warn("No authenticated user, cannot fetch weekly screen time");
-      return { weeklyTotal: 0, dailyAverage: 0 };
+      return { weeklyTotal: 0, dailyAverage: 0, dailyBreakdown: [] };
     }
 
     // Get dates for the last 7 days
     const dates: string[] = [];
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    
     for (let i = 6; i >= 0; i--) {
       const date = new Date();
       date.setDate(date.getDate() - i);
@@ -154,31 +161,42 @@ export const getWeeklyUsageFromFirebase = async (): Promise<{ weeklyTotal: numbe
     const promises = dates.map((dateStr) => getDoc(doc(screenTimeCollection, dateStr)));
     const docs = await Promise.all(promises);
 
-    // Sum up all the daily usages
+    // Sum up all the daily usages and build breakdown
     let weeklyTotalMs = 0;
-    let daysWithData = 0;
+    const dailyBreakdown: { date: string; day: string; minutes: number }[] = [];
 
     docs.forEach((docSnap, index) => {
+      const dateStr = dates[index];
+      const dateObj = new Date(dateStr);
+      const dayName = dayNames[dateObj.getDay()];
+      
+      let dailyUsageMs = 0;
+      
       if (docSnap.exists()) {
         const data = docSnap.data();
-        const dailyUsage = data.totalDailyUsage || 0;
-        weeklyTotalMs += dailyUsage;
-        if (dailyUsage > 0) {
-          daysWithData++;
-        }
+        dailyUsageMs = data.totalDailyUsage || 0;
       }
+      
+      weeklyTotalMs += dailyUsageMs;
+      
+      dailyBreakdown.push({
+        date: dateStr,
+        day: dayName,
+        minutes: msToMinutes(dailyUsageMs)
+      });
     });
 
-    // Calculate daily average (divide by 7 days, not just days with data)
+    // Calculate daily average (divide by 7 days)
     const dailyAverageMs = weeklyTotalMs / 7;
 
     return {
       weeklyTotal: weeklyTotalMs,
-      dailyAverage: dailyAverageMs
+      dailyAverage: dailyAverageMs,
+      dailyBreakdown
     };
   } catch (error) {
     console.error("Failed to get weekly usage from Firebase:", error);
-    return { weeklyTotal: 0, dailyAverage: 0 };
+    return { weeklyTotal: 0, dailyAverage: 0, dailyBreakdown: [] };
   }
 };
 

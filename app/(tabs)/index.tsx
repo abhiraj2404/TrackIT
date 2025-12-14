@@ -1,6 +1,7 @@
 import { ScreenTimeCard } from "@/components/screen-time-card";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
+import { WeeklyUsageGraph } from "@/components/weekly-usage-graph";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   formatScreenTime,
@@ -17,6 +18,7 @@ export default function HomeScreen() {
   const { user: authUser, logout } = useAuth();
   const [totalDailyUsageMs, setTotalDailyUsageMs] = useState<number>(0);
   const [dailyAverageMs, setDailyAverageMs] = useState<number>(0);
+  const [dailyBreakdown, setDailyBreakdown] = useState<{ date: string; day: string; minutes: number }[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -28,9 +30,10 @@ export default function HomeScreen() {
         const todayUsageMs = await getDailyUsageFromFirebase();
         setTotalDailyUsageMs(todayUsageMs);
 
-        // Fetch weekly data for average
+        // Fetch weekly data for average and graph
         const weeklyData = await getWeeklyUsageFromFirebase();
         setDailyAverageMs(weeklyData.dailyAverage);
+        setDailyBreakdown(weeklyData.dailyBreakdown);
       } catch (error) {
         console.error("Failed to load screen time data:", error);
       } finally {
@@ -78,26 +81,10 @@ export default function HomeScreen() {
           <ScreenTimeCard title="Today's Screen Time" time={todayScreenTime} subtitle="Your total usage today" />
 
           <ScreenTimeCard title="Daily Average" time={averageScreenTime} subtitle="Based on this week" />
+          
+          <WeeklyUsageGraph data={dailyBreakdown} />
         </>
       )}
-
-      <ThemedView style={styles.statsContainer}>
-        <ThemedText type="subtitle" style={styles.statsTitle}>
-          Quick Stats
-        </ThemedText>
-        <ThemedView style={styles.statRow}>
-          <ThemedText style={styles.statLabel}>Apps Used</ThemedText>
-          <ThemedText type="defaultSemiBold">12</ThemedText>
-        </ThemedView>
-        <ThemedView style={styles.statRow}>
-          <ThemedText style={styles.statLabel}>Most Used</ThemedText>
-          <ThemedText type="defaultSemiBold">Social Media</ThemedText>
-        </ThemedView>
-        <ThemedView style={styles.statRow}>
-          <ThemedText style={styles.statLabel}>Pickups</ThemedText>
-          <ThemedText type="defaultSemiBold">45 times</ThemedText>
-        </ThemedView>
-      </ThemedView>
     </ScrollView>
   );
 }
@@ -134,30 +121,6 @@ const styles = StyleSheet.create({
   subtitle: {
     opacity: 0.7,
     fontSize: 16
-  },
-  statsContainer: {
-    margin: 16,
-    padding: 20,
-    borderRadius: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3
-  },
-  statsTitle: {
-    marginBottom: 16
-  },
-  statRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.1)"
-  },
-  statLabel: {
-    opacity: 0.7
   },
   loadingContainer: {
     margin: 20,
