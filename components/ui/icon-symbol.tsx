@@ -20,6 +20,7 @@ const MAPPING = {
   'chevron.right': 'chevron-right',
   'trophy.fill': 'emoji-events',
   'clock.fill': 'schedule',
+  'arrow.clockwise': 'refresh',
 } as IconMapping;
 
 /**

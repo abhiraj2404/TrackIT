@@ -5,14 +5,21 @@ import { formatScreenTime, getCurrentUser, getLeaderboard, User } from "@/servic
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { Colors } from "@/constants/theme";
+import { useColorScheme } from "@/hooks/use-color-scheme";
+import { TouchableOpacity } from "react-native";
+
 export default function LeaderboardScreen() {
   const [leaderboard, setLeaderboard] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const colorScheme = useColorScheme();
 
   const fetchData = useCallback(async () => {
     try {
+      setLoading(true); // Show loading spinner on manual refresh too if desired, or just use refreshing state
       const [users, current] = await Promise.all([
         getLeaderboard(),
         getCurrentUser()
@@ -36,7 +43,7 @@ export default function LeaderboardScreen() {
     fetchData();
   }, [fetchData]);
 
-  if (loading && !refreshing) {
+  if (loading && !refreshing && leaderboard.length === 0) {
     return (
       <View style={[styles.container, styles.centerContent]}>
         <ActivityIndicator size="large" />
@@ -52,10 +59,17 @@ export default function LeaderboardScreen() {
       }
     >
       <ThemedView style={styles.header}>
-        <ThemedText type="title" style={styles.title}>
-          Leaderboard
-        </ThemedText>
-        <ThemedText style={styles.subtitle}>See how you rank against others today</ThemedText>
+        <View style={styles.headerTop}>
+          <View>
+            <ThemedText type="title" style={styles.title}>
+              Leaderboard
+            </ThemedText>
+            <ThemedText style={styles.subtitle}>See how you rank against others today</ThemedText>
+          </View>
+          <TouchableOpacity onPress={fetchData} style={styles.iconButton} disabled={loading}>
+             <IconSymbol size={24} name="arrow.clockwise" color={Colors[colorScheme ?? "light"].text} />
+          </TouchableOpacity>
+        </View>
       </ThemedView>
 
       <ThemedView style={styles.listContainer}>
@@ -86,6 +100,17 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingTop: 60,
     paddingBottom: 10
+  },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start'
+  },
+  iconButton: {
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.05)",
+    marginLeft: 10
   },
   title: {
     marginBottom: 8

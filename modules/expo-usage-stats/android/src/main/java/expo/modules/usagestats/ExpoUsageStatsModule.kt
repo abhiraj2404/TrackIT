@@ -26,26 +26,17 @@ class ExpoUsageStatsModule : Module() {
     // 1. Check if the user has granted the special Usage Access permission
     AsyncFunction("checkUsagePermission") { promise: expo.modules.kotlin.Promise ->
       val context = getContext()
-      val usageStatsManager = getUsageStatsManager(context)
-      val currentTime = System.currentTimeMillis()
-      // Use a 24-hour window to check permission - more reliable than queryEvents
-      val startTime = currentTime - (24 * 60 * 60 * 1000) // 24 hours ago
+      val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+      val mode = appOps.checkOpNoThrow(
+          android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, 
+          android.os.Process.myUid(), 
+          context.packageName
+      )
       
-      try {
-        // Try to query usage stats - if this succeeds without SecurityException, permission is granted
-        val usageStatsList = usageStatsManager.queryUsageStats(
-          UsageStatsManager.INTERVAL_DAILY,
-          startTime,
-          currentTime
-        )
-        // If query succeeds (even if list is null or empty), permission is granted
-        // A SecurityException would be thrown if permission is not granted
-        promise.resolve(true)
-      } catch (e: SecurityException) {
-        // If query fails with a security exception, permission is not granted.
-        promise.resolve(false)
-      } catch (e: Exception) {
-        promise.reject("UsageStatsError", "Failed to check usage permission.", e)
+      if (mode == android.app.AppOpsManager.MODE_ALLOWED) {
+          promise.resolve(true)
+      } else {
+          promise.resolve(false)
       }
     }
 
