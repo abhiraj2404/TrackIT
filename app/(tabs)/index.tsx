@@ -1,23 +1,61 @@
 import { ScreenTimeCard } from "@/components/screen-time-card";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
+import { WeeklyUsageGraph } from "@/components/weekly-usage-graph";
 import { useAuth } from "@/contexts/AuthContext";
-import { formatScreenTime, getCurrentUser } from "@/services/screenTimeService";
+import {
+  formatScreenTime,
+  getDailyUsageFromFirebase,
+  getWeeklyUsageFromFirebase,
+  msToMinutes,
+  startPeriodicScreenTimeUpdates, 
+  stopPeriodicScreenTimeUpdates
+} from "@/services/screenTimeService";
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 
 export default function HomeScreen() {
   const { user: authUser, logout } = useAuth();
-  const [user, setUser] = useState(getCurrentUser());
+  const [totalDailyUsageMs, setTotalDailyUsageMs] = useState<number>(0);
+  const [dailyAverageMs, setDailyAverageMs] = useState<number>(0);
+  const [dailyBreakdown, setDailyBreakdown] = useState<{ date: string; day: string; minutes: number }[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // In a real app, you would fetch this data from an API
-    setUser(getCurrentUser());
+    const loadScreenTimeData = async () => {
+      try {
+        setLoading(true);
+
+        // Fetch today's usage
+        const todayUsageMs = await getDailyUsageFromFirebase();
+        setTotalDailyUsageMs(todayUsageMs);
+
+        // Fetch weekly data for average and graph
+        const weeklyData = await getWeeklyUsageFromFirebase();
+        setDailyAverageMs(weeklyData.dailyAverage);
+        setDailyBreakdown(weeklyData.dailyBreakdown);
+      } catch (error) {
+        console.error("Failed to load screen time data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadScreenTimeData();
+
+    // Start periodic updates (every 10 minutes)
+    const cleanup = startPeriodicScreenTimeUpdates();
+
+    // Cleanup on unmount
+    return () => {
+      cleanup();
+      stopPeriodicScreenTimeUpdates();
+    };
   }, []);
 
-  const displayName = authUser?.displayName || authUser?.email?.split("@")[0] || user.name;
-  const todayScreenTime = formatScreenTime(user.screenTime);
-  const averageScreenTime = formatScreenTime(Math.round(user.screenTime * 0.9)); // Mock average
+  const displayName = authUser?.displayName || authUser?.email?.split("@")[0] || "User";
+  const todayScreenTime = formatScreenTime(msToMinutes(totalDailyUsageMs));
+  const averageScreenTime = formatScreenTime(msToMinutes(dailyAverageMs));
 
   return (
     <ScrollView style={styles.container}>
@@ -33,27 +71,20 @@ export default function HomeScreen() {
         <ThemedText style={styles.subtitle}>Here's your screen time overview</ThemedText>
       </ThemedView>
 
-      <ScreenTimeCard title="Today's Screen Time" time={todayScreenTime} subtitle="Your total usage today" />
+      {loading ? (
+        <ThemedView style={styles.loadingContainer}>
+          <ActivityIndicator size="large" />
+          <ThemedText style={styles.loadingText}>Loading screen time data...</ThemedText>
+        </ThemedView>
+      ) : (
+        <>
+          <ScreenTimeCard title="Today's Screen Time" time={todayScreenTime} subtitle="Your total usage today" />
 
-      <ScreenTimeCard title="Daily Average" time={averageScreenTime} subtitle="Based on this week" />
-
-      <ThemedView style={styles.statsContainer}>
-        <ThemedText type="subtitle" style={styles.statsTitle}>
-          Quick Stats
-        </ThemedText>
-        <ThemedView style={styles.statRow}>
-          <ThemedText style={styles.statLabel}>Apps Used</ThemedText>
-          <ThemedText type="defaultSemiBold">12</ThemedText>
-        </ThemedView>
-        <ThemedView style={styles.statRow}>
-          <ThemedText style={styles.statLabel}>Most Used</ThemedText>
-          <ThemedText type="defaultSemiBold">Social Media</ThemedText>
-        </ThemedView>
-        <ThemedView style={styles.statRow}>
-          <ThemedText style={styles.statLabel}>Pickups</ThemedText>
-          <ThemedText type="defaultSemiBold">45 times</ThemedText>
-        </ThemedView>
-      </ThemedView>
+          <ScreenTimeCard title="Daily Average" time={averageScreenTime} subtitle="Based on this week" />
+          
+          <WeeklyUsageGraph data={dailyBreakdown} />
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -91,28 +122,15 @@ const styles = StyleSheet.create({
     opacity: 0.7,
     fontSize: 16
   },
-  statsContainer: {
-    margin: 16,
-    padding: 20,
-    borderRadius: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3
-  },
-  statsTitle: {
-    marginBottom: 16
-  },
-  statRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  loadingContainer: {
+    margin: 20,
+    padding: 40,
     alignItems: "center",
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.1)"
+    justifyContent: "center"
   },
-  statLabel: {
-    opacity: 0.7
+  loadingText: {
+    marginTop: 12,
+    opacity: 0.7,
+    fontSize: 14
   }
 });
