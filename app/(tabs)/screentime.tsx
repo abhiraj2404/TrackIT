@@ -46,7 +46,7 @@ export default function ScreenTimeTracker() {
 
       const sortedStats = stats.sort((a: UsageStat, b: UsageStat) => b.totalTimeInForeground - a.totalTimeInForeground);
       setUsageData(sortedStats);
-      console.log("Usage data successfully fetched:", sortedStats);
+      // console.log("Usage data successfully fetched:", sortedStats);
 
       // --- FIREBASE INTEGRATION POINT ---
       // You would call your Firebase function here to log the data:
@@ -130,7 +130,7 @@ export default function ScreenTimeTracker() {
                 <ThemedView key={index} style={styles.appItem}>
                   <ThemedView style={styles.appInfo}>
                     <ThemedText type="defaultSemiBold" style={styles.appName}>
-                      {stat.packageName.split(".").pop()}
+                      {stat.appName}
                     </ThemedText>
                   </ThemedView>
                   <ThemedView style={styles.timeContainer}>

@@ -1,7 +1,9 @@
 // Define the TypeScript type for the data returned from Kotlin
 export type UsageStat = {
   packageName: string;
+  appName: string;
   totalTimeInForeground: number; // in milliseconds
+  totalTimeVisible: number; // in milliseconds
   lastTimeUsed: number; // timestamp in milliseconds
 };
 
