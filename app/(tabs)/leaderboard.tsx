@@ -86,7 +86,7 @@ export default function LeaderboardScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.segmentContainer}>
+        <View style={styles.segmentContainer}> 
            <TouchableOpacity 
              style={[styles.segmentButton, viewMode === 'daily' && { backgroundColor: tintColor }]} 
              onPress={() => setViewMode('daily')}
