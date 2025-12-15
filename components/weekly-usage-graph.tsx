@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     elevation: 3
   },
   title: {
-    marginBottom: 20
+    marginBottom: 30
   },
   graphContainer: {
     flexDirection: "row",

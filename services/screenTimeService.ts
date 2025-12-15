@@ -354,7 +354,7 @@ export const getLeaderboard = async (): Promise<User[]> => {
     const q = query(
       collectionGroup(db, "screenTime"),
       where("date", "==", today),
-      orderBy("totalDailyUsage", "desc"),
+      orderBy("totalDailyUsage", "asc"),
       limit(50)
     );
 
@@ -385,11 +385,11 @@ export const getWeeklyLeaderboard = async (): Promise<User[]> => {
     const currentWeekId = getWeekId();
     
     // Use collectionGroup query for weekly data
-    // Requires index: Collection ID "weeklyScreenTime", Fields: weekId Ascending, totalWeeklyUsage Descending
+    // Requires index: Collection ID "weeklyScreenTime", Fields: weekId Ascending, totalWeeklyUsage Ascending
     const q = query(
       collectionGroup(db, "weeklyScreenTime"),
       where("weekId", "==", currentWeekId),
-      orderBy("totalWeeklyUsage", "desc"),
+      orderBy("totalWeeklyUsage", "asc"),
       limit(50)
     );
 
