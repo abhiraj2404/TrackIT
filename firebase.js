@@ -12,11 +12,16 @@ const firebaseConfig = {
     appId: "1:873205075228:web:41be7c9917bdb64b5dfed9",
     measurementId: "G-QJ1W6MSVB6"
 };
-
+let auth;
 const app = initializeApp(firebaseConfig);
-const auth = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage)
-});
+if (Platform.OS == "web") {
+    auth = initializeAuth(app);
+} else {
+    auth = initializeAuth(app, {
+        persistence: getReactNativePersistence(AsyncStorage)
+    });
+}
+
 const db = getFirestore(app);
 
 export { app, auth, db };
