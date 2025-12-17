@@ -8,6 +8,7 @@ export interface User {
   name: string;
   screenTime: number; // in minutes
   avatar?: string;
+  updatedAt?: number;
 }
 
 // Format minutes to hours and minutes
@@ -23,6 +24,34 @@ export const formatScreenTime = (minutes: number): string => {
 // Convert milliseconds to minutes
 export const msToMinutes = (ms: number): number => {
   return Math.floor(ms / (1000 * 60));
+};
+
+// Convert a Unix timestamp (seconds or ms) to a friendly relative string
+// Examples: "just now", "5m ago", "2h ago", "Dec 17, 14:05"
+export const formatUpdatedAt = (timestamp?: number | null): string => {
+  if (timestamp == null) return "—";
+  const ms = timestamp > 1e12 ? timestamp : timestamp * 1000;
+  const now = Date.now();
+  const diff = Math.max(0, now - ms);
+
+  const minute = 60 * 1000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+
+  if (diff < 30 * 1000) return "just now";
+  if (diff < hour) return `${Math.floor(diff / minute)}m ago`;
+  if (diff < day) return `${Math.floor(diff / hour)}h ago`;
+
+  const d = new Date(ms);
+  const months = [
+    "Jan","Feb","Mar","Apr","May","Jun",
+    "Jul","Aug","Sep","Oct","Nov","Dec"
+  ];
+  const mm = months[d.getMonth()];
+  const dd = d.getDate();
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${mm} ${dd}, ${hh}:${min}`;
 };
 
 // Convert minutes to milliseconds
@@ -270,15 +299,7 @@ export const getWeeklyUsageFromFirebase = async (): Promise<{
 // Periodic update interval reference
 let periodicUpdateInterval: number | null = null;
 
-// Start periodic screen time updates (every 10 minutes)
-export const startPeriodicScreenTimeUpdates = (): (() => void) => {
-  // Clear any existing interval
-  if (periodicUpdateInterval) {
-    clearInterval(periodicUpdateInterval);
-  }
-
-  // Initial fetch and save
-  const performUpdate = async () => {
+export const performUpdate = async () => {
     try {
       const totalUsageMs = await fetchTotalDailyUsage();
       if (totalUsageMs > 0) {
@@ -289,11 +310,18 @@ export const startPeriodicScreenTimeUpdates = (): (() => void) => {
     }
   };
 
+// Start periodic screen time updates (every 10 minutes)
+export const startPeriodicScreenTimeUpdates = (): (() => void) => {
+  // Clear any existing interval
+  if (periodicUpdateInterval) {
+    clearInterval(periodicUpdateInterval);
+  }
+
   // Perform initial update
   performUpdate();
 
-  // Set up interval for every 10 minutes (600,000 ms)
-  periodicUpdateInterval = setInterval(performUpdate, 10 * 60 * 1000);
+  // Set up interval for every 3 minute 
+  periodicUpdateInterval = setInterval(performUpdate, 3 * 60 * 1000);
 
   // Return cleanup function
   return () => {
@@ -368,7 +396,8 @@ export const getLeaderboard = async (): Promise<User[]> => {
         id: data.userId || doc.ref.parent.parent?.id || "unknown",
         name: data.userName || "User",
         screenTime: msToMinutes(data.totalDailyUsage || 0),
-        avatar: data.userAvatar
+        avatar: data.userAvatar,
+        updatedAt: data.updatedAt.seconds
       });
     });
 
@@ -403,7 +432,8 @@ export const getWeeklyLeaderboard = async (): Promise<User[]> => {
         id: data.userId || "unknown",
         name: data.userName || "User",
         screenTime: msToMinutes(data.totalWeeklyUsage || 0),
-        avatar: data.userAvatar
+        avatar: data.userAvatar,
+        updatedAt: data.updatedAt.seconds
       });
     });
 

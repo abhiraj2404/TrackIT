@@ -5,7 +5,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Colors } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useThemeColor } from "@/hooks/use-theme-color";
-import { formatScreenTime, getCurrentUser, getLeaderboard, getWeeklyLeaderboard, User } from "@/services/screenTimeService";
+import { formatScreenTime, getCurrentUser, getLeaderboard, getWeeklyLeaderboard, performUpdate, User } from "@/services/screenTimeService";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 
@@ -22,7 +22,7 @@ export default function LeaderboardScreen() {
   const fetchData = useCallback(async () => {
     try {
       if (!refreshing) setLoading(true); // Don't show full spinner on pull-to-refresh
-      
+      await performUpdate(); // first perform update
       const [users, current] = await Promise.all([
         viewMode === 'daily' ? getLeaderboard() : getWeeklyLeaderboard(),
         getCurrentUser()
@@ -43,6 +43,7 @@ export default function LeaderboardScreen() {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
+    
     // fetchData will be called because refreshing changed, or we call it explicitly
     // But since fetchData depends on refreshing, let's just trigger it manually or let effect handle it?
     // Better to just call the logic.
@@ -52,6 +53,7 @@ export default function LeaderboardScreen() {
   // Fix refresh logic to be simpler
   useEffect(() => {
     if (refreshing) {
+      performUpdate();
       fetchData();
     }
   }, [refreshing, fetchData]);
@@ -116,6 +118,7 @@ export default function LeaderboardScreen() {
               screenTime={formatScreenTime(user.screenTime)}
               isCurrentUser={currentUser ? user.id === currentUser.id : false}
               avatar={user.avatar}
+              updatedAt={user.updatedAt}
             />
           ))
         )}

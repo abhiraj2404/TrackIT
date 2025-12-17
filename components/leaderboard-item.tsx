@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { ThemedText } from "./themed-text";
 import { ThemedView } from "./themed-view";
 
+import { formatUpdatedAt } from "@/services/screenTimeService";
 import { Image } from "expo-image";
 
 interface LeaderboardItemProps {
@@ -11,9 +12,10 @@ interface LeaderboardItemProps {
   screenTime: string;
   isCurrentUser?: boolean;
   avatar?: string | null;
+  updatedAt?: number;
 }
 
-export function LeaderboardItem({ rank, name, screenTime, isCurrentUser, avatar }: LeaderboardItemProps) {
+export function LeaderboardItem({ rank, name, screenTime, isCurrentUser, avatar, updatedAt }: LeaderboardItemProps) {
   const tintColor = useThemeColor({}, "tint");
 
   return (
@@ -36,13 +38,16 @@ export function LeaderboardItem({ rank, name, screenTime, isCurrentUser, avatar 
         <ThemedText type="defaultSemiBold" style={styles.name}>
           {name}
         </ThemedText>
-        {isCurrentUser && <ThemedText style={styles.youLabel}>You</ThemedText>}
+        {updatedAt != null && (
+          <ThemedText style={styles.youLabel}>Updated {formatUpdatedAt(updatedAt)}</ThemedText>
+        )}
       </View>
       <View style={styles.timeContainer}>
         <ThemedText type="defaultSemiBold" style={styles.time}>
           {screenTime}
         </ThemedText>
       </View>
+     
     </ThemedView>
   );
 }

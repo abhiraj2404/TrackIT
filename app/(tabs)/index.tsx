@@ -11,6 +11,7 @@ import {
   getDailyUsageFromFirebase,
   getWeeklyUsageFromFirebase,
   msToMinutes,
+  performUpdate,
   startPeriodicScreenTimeUpdates,
   stopPeriodicScreenTimeUpdates
 } from "@/services/screenTimeService";
@@ -28,6 +29,7 @@ export default function HomeScreen() {
   const loadScreenTimeData = useCallback(async () => {
     try {
       setLoading(true);
+      await performUpdate();
 
       // Fetch today's usage
       const todayUsageMs = await getDailyUsageFromFirebase();

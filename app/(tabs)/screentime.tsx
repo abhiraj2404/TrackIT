@@ -1,6 +1,7 @@
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useThemeColor } from "@/hooks/use-theme-color";
+import { performUpdate } from "@/services/screenTimeService";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, AppState, AppStateStatus, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 import { UsageStat, checkUsagePermission, getDailyUsageStats, openUsageSettings } from "../../modules/expo-usage-stats";
@@ -35,6 +36,9 @@ export default function ScreenTimeTracker() {
     }
 
     try {
+
+      await performUpdate();
+      
       // Calculate today's time range (midnight to now)
       const now = Date.now();
       const today = new Date();
